@@ -1,0 +1,321 @@
+
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ClipGenius AI</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#080810;color:#fff;font-family:Arial,sans-serif}
+header{padding:18px 5%;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #25243a}
+.logo{font-size:22px;font-weight:bold;color:#a78bfa}
+main{max-width:1000px;margin:auto;padding:25px 16px}
+h1{font-size:36px;line-height:1.2}
+h2{font-size:24px}
+p{color:#aaa;line-height:1.6}
+button{background:linear-gradient(100deg,#7c3aed,#2563eb);border:0;color:white;padding:14px;border-radius:10px;font-weight:bold;cursor:pointer}
+button:disabled{opacity:.5;cursor:not-allowed}
+.full{width:100%;margin-top:12px}
+.card{background:#12121e;border:1px solid #29283d;border-radius:16px;padding:20px;margin:16px 0}
+input,select{width:100%;padding:14px;margin:9px 0;background:#090914;color:white;border:1px solid #38364e;border-radius:9px;font-size:15px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px}
+.price{font-size:27px;font-weight:bold;color:#a78bfa;margin:15px 0}
+.price span{font-size:13px;color:#aaa;font-weight:normal}
+.tag{display:inline-block;background:#272044;color:#c4b5fd;padding:6px 10px;border-radius:20px;font-size:12px}
+.feature{padding:9px 0;border-bottom:1px solid #29283d;color:#ccc;font-size:14px}
+.small{font-size:12px;color:#888}
+.hidden{display:none!important}
+#message,#jobMessage{padding:12px;margin-top:12px;color:#c4b5fd}
+.hero{text-align:center;padding:35px 5px}
+.hero h1{max-width:700px;margin:15px auto}
+.hero p{max-width:600px;margin:12px auto}
+.popular{border-color:#8b5cf6}
+footer{text-align:center;padding:30px;color:#777;font-size:12px}
+</style>
+</head>
+
+<body>
+
+<header>
+<div class="logo">✦ ClipGenius AI</div>
+<button id="logout" class="hidden" onclick="logout()">Déconnexion</button>
+</header>
+
+<main>
+
+<section class="hero">
+<span class="tag">VOTRE STUDIO VIDÉO IA</span>
+<h1>Transformez vos longues vidéos en clips captivants.</h1>
+<p>Votre contenu. Vos moments. Votre contrôle.</p>
+</section>
+
+<section class="grid">
+<div class="card">
+<h3>✂ Découpage intelligent</h3>
+<p>Préparez vos meilleurs moments pour les formats courts.</p>
+</div>
+<div class="card">
+<h3>📱 Format vertical</h3>
+<p>Format 9:16 adapté à TikTok, YouTube Shorts et Reels.</p>
+</div>
+<div class="card">
+<h3>⚡ Gain de temps</h3>
+<p>Un espace de travail pour organiser vos créations.</p>
+</div>
+</section>
+
+<section id="auth" class="card">
+<h2>Bienvenue sur ClipGenius AI</h2>
+<p>Connectez-vous ou créez votre compte.</p>
+<input id="email" type="email" placeholder="Adresse e-mail">
+<input id="password" type="password" placeholder="Mot de passe">
+<button class="full" onclick="login()">Se connecter</button>
+<button class="full" onclick="signup()">Créer un compte</button>
+<div id="message"></div>
+</section>
+
+<section id="dashboard" class="hidden">
+
+<div class="card">
+<span class="tag">TABLEAU DE BORD</span>
+<h2 id="welcome">Bienvenue !</h2>
+<p>Votre espace personnel de création vidéo.</p>
+</div>
+
+<div class="card">
+<h2>Créer mes clips</h2>
+<p>Collez le lien de votre vidéo YouTube.</p>
+<input id="videoUrl" type="url" placeholder="https://www.youtube.com/watch?v=...">
+
+<label>Format vidéo</label>
+<select id="format">
+<option value="9:16">Vertical 9:16</option>
+</select>
+
+<label>Qualité souhaitée</label>
+<select id="quality">
+<option value="1080">1080p HD (si la source le permet)</option>
+<option value="720">720p HD</option>
+</select>
+
+<label>Nombre de clips souhaité</label>
+<select id="quantity">
+<option value="3">3 clips</option>
+<option value="5">5 clips</option>
+<option value="10">10 clips</option>
+</select>
+
+<button class="full" onclick="createClips()">Préparer mes clips</button>
+<div id="jobMessage"></div>
+</div>
+
+</section>
+
+<section id="pricing">
+<h2 style="text-align:center">Nos abonnements</h2>
+<p style="text-align:center">Des prix accessibles pour tous les créateurs.</p>
+
+<div class="grid">
+
+<div class="card">
+<h3>GRATUIT</h3>
+<div class="price">0 FCFA <span>/ mois</span></div>
+<div class="feature">✓ Découverte de la plateforme</div>
+<div class="feature">✓ Accès au tableau de bord</div>
+<div class="feature">✓ Création de compte</div>
+<button class="full" onclick="goToAuth()">Commencer gratuitement</button>
+</div>
+
+<div class="card">
+<h3>STARTER</h3>
+<div class="price">1 500 FCFA <span>/ mois</span></div>
+<div class="feature">✓ Pour les créateurs débutants</div>
+<div class="feature">✓ Accès aux outils de création</div>
+<div class="feature">✓ Format vertical 9:16</div>
+<button class="full" disabled>Bientôt disponible</button>
+</div>
+
+<div class="card popular">
+<span class="tag">POPULAIRE</span>
+<h3>PRO</h3>
+<div class="price">3 500 FCFA <span>/ mois</span></div>
+<div class="feature">✓ Pour les créateurs réguliers</div>
+<div class="feature">✓ Outils de création avancés</div>
+<div class="feature">✓ Format vertical HD</div>
+<button class="full" disabled>Bientôt disponible</button>
+</div>
+
+<div class="card">
+<h3>PREMIUM</h3>
+<div class="price">6 000 FCFA <span>/ mois</span></div>
+<div class="feature">✓ Pour les créateurs ambitieux</div>
+<div class="feature">✓ Accès aux fonctionnalités avancées</div>
+<div class="feature">✓ Format vertical HD</div>
+<button class="full" disabled>Bientôt disponible</button>
+</div>
+
+</div>
+
+<p class="small" style="text-align:center">
+Les paiements et les quotas de génération seront activés après configuration des services nécessaires.
+</p>
+</section>
+
+</main>
+
+<footer>
+ClipGenius AI · Votre contenu. Vos moments. Votre contrôle.
+</footer>
+
+<script>
+const SUPABASE_URL =
+"https://qwhbhutzvzppwcphtlsj.supabase.co";
+
+const SUPABASE_KEY =
+"sb_publishable_mFQko40Lie7rS9QUjIa6qg_1aII7egy";
+
+const db = window.supabase.createClient(
+SUPABASE_URL,
+SUPABASE_KEY
+);
+
+const auth = document.getElementById("auth");
+const dashboard = document.getElementById("dashboard");
+const logoutButton = document.getElementById("logout");
+const message = document.getElementById("message");
+
+function showDashboard(user){
+auth.classList.add("hidden");
+dashboard.classList.remove("hidden");
+logoutButton.classList.remove("hidden");
+document.getElementById("welcome").textContent =
+"Bienvenue, " + (user.email || "créateur") + " !";
+}
+
+function showAuth(){
+auth.classList.remove("hidden");
+dashboard.classList.add("hidden");
+logoutButton.classList.add("hidden");
+}
+
+async function login(){
+const email = document.getElementById("email").value.trim();
+const password = document.getElementById("password").value;
+
+if(!email || !password){
+message.textContent = "Remplissez tous les champs.";
+return;
+}
+
+message.textContent = "Connexion en cours...";
+
+const {data,error} = await db.auth.signInWithPassword({
+email,password
+});
+
+if(error){
+message.textContent = error.message;
+return;
+}
+
+showDashboard(data.user);
+}
+
+async function signup(){
+const email = document.getElementById("email").value.trim();
+const password = document.getElementById("password").value;
+
+if(!email || !password){
+message.textContent = "Remplissez tous les champs.";
+return;
+}
+
+if(password.length < 6){
+message.textContent = "Le mot de passe doit contenir au moins 6 caractères.";
+return;
+}
+
+message.textContent = "Création du compte...";
+
+const {data,error} = await db.auth.signUp({
+email,password
+});
+
+if(error){
+message.textContent = error.message;
+return;
+}
+
+if(data.session){
+showDashboard(data.user);
+}else{
+message.textContent =
+"Compte créé. Consultez votre e-mail pour confirmer votre inscription.";
+}
+}
+
+async function logout(){
+const {error} = await db.auth.signOut();
+if(error){
+message.textContent = error.message;
+return;
+}
+showAuth();
+}
+
+function goToAuth(){
+document.getElementById("auth").scrollIntoView({
+behavior:"smooth"
+});
+}
+
+function createClips(){
+const url = document.getElementById("videoUrl").value.trim();
+const output = document.getElementById("jobMessage");
+
+if(!url){
+output.textContent = "Veuillez coller un lien YouTube.";
+return;
+}
+
+if(!/^https:\/\/(www\.)?(youtube\.com|youtu\.be)\//i.test(url)){
+output.textContent = "Lien YouTube invalide.";
+return;
+}
+
+output.textContent =
+"Lien accepté ! Le moteur IA de traitement vidéo doit encore être connecté avant la génération réelle des clips.";
+}
+
+async function checkSession(){
+const {data,error} = await db.auth.getSession();
+
+if(error){
+message.textContent = error.message;
+return;
+}
+
+if(data.session){
+showDashboard(data.session.user);
+}else{
+showAuth();
+}
+}
+
+db.auth.onAuthStateChange((event,session)=>{
+if(event === "SIGNED_IN" && session){
+showDashboard(session.user);
+}
+if(event === "SIGNED_OUT"){
+showAuth();
+}
+});
+
+checkSession();
+</script>
+
+</body>
+  </html>
+  
