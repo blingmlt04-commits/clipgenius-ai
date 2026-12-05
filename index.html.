@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ClipGenius AI</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#080810;color:#fff;font-family:Arial,sans-serif}
+header{padding:22px;text-align:center;border-bottom:1px solid #25213d}
+.logo{font-size:27px;font-weight:bold;color:#a78bfa}
+main{max-width:850px;margin:35px auto;padding:20px}
+.card{background:#11111f;border:1px solid #30264e;border-radius:16px;padding:22px;margin-bottom:20px}
+h1,h2{margin-top:0}
+p{color:#aaa}
+input,select{width:100%;padding:14px;margin:9px 0;background:#080810;border:1px solid #39334f;border-radius:9px;color:white}
+button{width:100%;padding:14px;border:0;border-radius:9px;background:linear-gradient(90deg,#7c3aed,#2563eb);color:white;font-weight:bold;margin-top:10px;cursor:pointer}
+button.secondary{background:#29243d}
+.hidden{display:none}
+#message{color:#c4b5fd;margin-top:12px}
+.job{padding:13px;border-bottom:1px solid #29243d}
+.small{font-size:12px;color:#999}
+</style>
+</head>
+<body>
+<header><div class="logo">CLIPGENIUS AI</div><p>Transforme tes longues vidéos en Shorts</p></header>
+
+<main>
+<section id="auth">
+<div class="card">
+<h1>Bienvenue sur ClipGenius AI</h1>
+<p>Crée ton compte ou connecte-toi.</p>
+<input id="email" type="email" placeholder="Adresse e-mail">
+<input id="password" type="password" placeholder="Mot de passe">
+<button onclick="signup()">Créer mon compte</button>
+<button class="secondary" onclick="login()">Se connecter</button>
+<button class="secondary" onclick="resetPassword()">Mot de passe oublié</button>
+<div id="message"></div>
+</div>
+</section>
+
+<section id="dashboard" class="hidden">
+<div class="card">
+<h1>Mon espace</h1>
+<p id="welcome"></p>
+<button class="secondary" onclick="logout()">Déconnexion</button>
+</div>
+
+<div class="card">
+<h2>Créer un nouveau projet</h2>
+<p>Colle le lien de ta vidéo YouTube.</p>
+<input id="youtube" type="url" placeholder="https://www.youtube.com/watch?v=...">
+<label>Qualité vidéo</label>
+<select id="resolution">
+<option value="720p">HD 720p</option>
+<option value="1080p" selected>Full HD 1080p</option>
+</select>
+<label>Format</label>
+<select id="ratio">
+<option value="9:16" selected>Vertical 9:16</option>
+<option value="16:9">Horizontal 16:9</option>
+</select>
+<button onclick="createProject()">Lancer mon projet</button>
+<div id="projectMessage"></div>
+</div>
+
+<div class="card">
+<h2>Mes projets</h2>
+<div id="jobs">Chargement...</div>
+<button class="secondary" onclick="loadJobs()">Actualiser</button>
+</div>
+</section>
+</main>
+
+<script>
+const SUPABASE_URL = "https://qwhbhutzvzppwcphtlsj.supabase.co";
+const SUPABASE_KEY = "sb_publishable_mFQko40Lie7rS9QUjIa6qg_1aII7egy";
+
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+let currentUser = null;
+
+function showMessage(text){
+ document.getElementById("message").textContent=text;
+}
+
+async function signup(){
+ const email=document.getElementById("email").value.trim();
+ const password=document.getElementById("password").value;
+ if(!email || password.length<6){showMessage("Entre un e-mail et un mot de passe de 6 caractères minimum.");return;}
+ const {error}=await db.auth.signUp({email,password});
+ showMessage(error ? error.message : "Compte créé. Vérifie ton e-mail pour confirmer ton inscription.");
+}
+
+async function login(){
+ const email=document.getElementById("email").value.trim();
+ const password=document.getElementById("password").value;
+ const {data,error}=await db.auth.signInWithPassword({email,password});
+ if(error){showMessage(error.message);return;}
+ currentUser=data.user;
+ openDashboard();
+}
+
+async function resetPassword(){
+ const email=document.getElementById("email").value.trim();
+ if(!email){showMessage("Entre d'abord ton adresse e-mail.");return;}
+ const {error}=await db.auth.resetPasswordForEmail(email);
+ showMessage(error ? error.message : "E-mail de réinitialisation envoyé.");
+}
+
+async function logout(){
+ await db.auth.signOut();
+ currentUser=null;
+ document.getElementById("dashboard").classList.add("hidden");
+ document.getElementById("auth").classList.remove("hidden");
+}
+
+function openDashboard(){
+ document.getElementById("auth").classList.add("hidden");
+ document.getElementById("dashboard").classList.remove("hidden");
+ document.getElementById("welcome").textContent="Connecté : "+currentUser.email;
+ loadJobs();
+}
+
+async function createProject(){
+ const url=document.getElementById("youtube").value.trim();
+ const resolution=document.getElementById("resolution").value;
+ const ratio=document.getElementById("ratio").value;
+ const valid=/^(https?:\/\/)?(www\.)?(youtube\.com|youtu\.be)\//i.test(url);
+ const msg=document.getElementById("projectMessage");
+
+ if(!valid){msg.textContent="Entre un lien YouTube valide.";return;}
+
+ msg.textContent="Enregistrement du projet...";
+ const {error}=await db.from("video_jobs").insert({
+  user_id:currentUser.id,
+  source_url:url,
+  status:"pending",
+  resolution:resolution,
+  aspect_ratio:ratio,
+  output_format:"mp4",
+  video_codec:"h264",
+  fps:30
+ });
+
+ if(error){msg.textContent="Erreur : "+error.message;return;}
+
+ msg.textContent="Projet enregistré avec succès.";
+ document.getElementById("youtube").value="";
+ loadJobs();
+}
+
+async function loadJobs(){
+ const area=document.getElementById("jobs");
+ area.textContent="Chargement...";
+ const {data,error}=await db.from("video_jobs")
+  .select("*")
+  .eq("user_id",currentUser.id)
+  .order("created_at",{ascending:false});
+
+ if(error){area.textContent="Erreur : "+error.message;return;}
+ if(!data.length){area.textContent="Aucun projet pour le moment.";return;}
+
+ area.innerHTML="";
+ data.forEach(job=>{
+  const div=document.createElement("div");
+  div.className="job";
+  const link=document.createElement("a");
+  link.href=job.source_url;
+  link.target="_blank";
+  link.rel="noopener";
+  link.textContent=job.source_url;
+  link.style.color="#a78bfa";
+  const info=document.createElement("div");
+  info.className="small";
+  info.textContent=job.resolution+" • "+job.aspect_ratio+" • "+job.status+" • "+new Date(job.created_at).toLocaleString("fr-FR");
+  div.appendChild(link);
+  div.appendChild(info);
+  area.appendChild(div);
+ });
+}
+
+db.auth.getSession().then(({data})=>{
+ if(data.session){
+  currentUser=data.session.user;
+  openDashboard();
+ }
+});
+</script>
+</body>
+</html>
